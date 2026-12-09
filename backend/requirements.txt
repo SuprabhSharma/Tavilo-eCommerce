@@ -11,3 +11,4 @@ sqlalchemy[asyncio]
 sqlmodel
 Pillow
 redis>=5.2,<6
+httpx>=0.28.1,<1

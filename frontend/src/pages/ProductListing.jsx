@@ -20,6 +20,8 @@ export default function ProductListing() {
   const searchTooShort = isSearchPage && q.length > 0 && q.length < 2;
   const sort = params.get("sort") || "newest";
   const inStock = params.get("in_stock") === "true";
+  const minPrice = params.get("min_price") || "";
+  const maxPrice = params.get("max_price") || "";
   const loadMoreRef = useRef(null);
 
   const queryParams = useMemo(
@@ -29,10 +31,12 @@ export default function ProductListing() {
       q: q || undefined,
       sort,
       in_stock: inStock || undefined,
+      min_price: minPrice || undefined,
+      max_price: maxPrice || undefined,
       // Cursor pages fetch one extra row instead of executing COUNT(*).
       include_total: false,
     }),
-    [category, q, sort, inStock],
+    [category, q, sort, inStock, minPrice, maxPrice],
   );
 
   const products = useInfiniteQuery({
@@ -198,7 +202,7 @@ export default function ProductListing() {
               >
                 Browse all products
               </Button>
-              {(category || inStock || sort !== "newest") && (
+              {(category || inStock || minPrice || maxPrice || sort !== "newest") && (
                 <Button
                   variant="outline"
                   className="h-11 px-5 text-sm font-bold"

@@ -15,6 +15,25 @@ export const api = axios.create({
 // ── Token refresh ───────────────────────────────────────────────────────────
 let refreshPromise = null;
 
+export function refreshAccessToken() {
+  // Share one refresh request between Axios and streaming fetch clients.
+  refreshPromise ??= axios
+    .post(`${API_URL}/auth/refresh_token`, {}, { withCredentials: true })
+    .then(({ data }) => {
+      useAuthStore.getState().setSession({
+        access_token: data.access_token,
+        user: data.user || useAuthStore.getState().user,
+      });
+      return data.access_token;
+    })
+    .catch((refreshError) => {
+      useAuthStore.getState().logout();
+      throw refreshError;
+    })
+    .finally(() => { refreshPromise = null; });
+  return refreshPromise;
+}
+
 // ── Global request indicator (top-loading bar) ──────────────────────────────
 let activeRequestCount = 0;
 let rafId = null;
@@ -81,26 +100,9 @@ api.interceptors.response.use(
 
     original._retry = true;
 
-    // Deduplicate concurrent refresh attempts — only one network call in flight.
-    refreshPromise ??= axios
-      .post(`${API_URL}/auth/refresh_token`, {}, { withCredentials: true })
-      .then(({ data }) => {
-        useAuthStore.getState().setSession({
-          access_token: data.access_token,
-          user: data.user || useAuthStore.getState().user,
-        });
-        return data.access_token;
-      })
-      .catch((refreshError) => {
-        useAuthStore.getState().logout();
-        throw refreshError;
-      })
-      .finally(() => {
-        refreshPromise = null;
-      });
 
     try {
-      const token = await refreshPromise;
+      const token = await refreshAccessToken();
       original.headers.Authorization = `Bearer ${token}`;
       return api(original);
     } catch (refreshError) {

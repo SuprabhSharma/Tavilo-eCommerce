@@ -25,6 +25,7 @@ import { useGuestStore } from "../store/guestStore";
 import { api } from "../lib/apiClient";
 import { getCart, getWishlist } from "../api/shop";
 import { ProductActionStateProvider } from "./ProductActionState";
+import AssistantLauncher from "./AssistantLauncher";
 
 const nav = [
   { to: "/", label: "Home", icon: Home },
@@ -226,6 +227,11 @@ export default function ShopLayout() {
       await api.post("/auth/logout");
     } catch {
       /* session is cleared locally */
+    }
+    try {
+      window.sessionStorage.removeItem("tavilo:assistant:session:v1");
+    } catch {
+      /* ignore */
     }
     queryClient.clear();
     logout();
@@ -506,6 +512,7 @@ export default function ShopLayout() {
       <main className="min-w-0 overflow-x-clip">
         <ProductActionStateProvider>
           <Outlet />
+          <AssistantLauncher hidden={isCheckoutPage} />
         </ProductActionStateProvider>
       </main>
       {!isCheckoutPage && (

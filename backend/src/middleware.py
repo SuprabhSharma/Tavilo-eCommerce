@@ -67,6 +67,12 @@ def register_middleware(app: FastAPI):
         allow_origins=cors_origins,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=[
+            "Retry-After",
+            "RateLimit-Limit",
+            "RateLimit-Remaining",
+            "RateLimit-Reset",
+        ],
         allow_credentials=True,
     )
 

@@ -4,7 +4,7 @@ import sys
 import time
 from pathlib import Path
 
-from pydantic import model_validator
+from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict # type: ignore
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -117,6 +117,31 @@ class Settings(BaseSettings):
     RATE_LIMIT_KEY_SECRET: str | None = None
     TRUSTED_PROXY_CIDRS: str = "127.0.0.1/32,::1/128"
     MAX_ADDRESSES_PER_USER: int = 20
+    ASSISTANT_ENABLED: bool = True
+    ASSISTANT_ROLLOUT_PERCENT: int = 0
+    ASSISTANT_LITE_MODE_ENABLED: bool = True
+    GEMINI_API_KEY: SecretStr | None = None
+    GEMINI_MODEL_PRIMARY: str = ""
+    ASSISTANT_GEMINI_MAX_CALLS_PER_24H: int = 0
+    GROK_API_KEY: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("GROK_API_KEY", "XAI_API_KEY", "GROQ_API_KEY"),
+    )
+    GROK_MODEL_PRIMARY: str = ""
+    GROK_BASE_URL: str = "https://api.x.ai/v1"
+    ASSISTANT_GROK_MAX_CALLS_PER_24H: int = 100
+    ASSISTANT_AI_PROVIDER_ORDER: str = "gemini,grok"
+    ASSISTANT_MAX_INPUT_CHARS: int = 500
+    ASSISTANT_GUEST_PER_MIN: int = 6
+    ASSISTANT_USER_PER_MIN: int = 12
+    ASSISTANT_IP_PER_MIN: int = 20
+    ASSISTANT_GUEST_AI_PER_24H: int = 10
+    ASSISTANT_USER_AI_PER_24H: int = 40
+    ASSISTANT_INTENT_CACHE_TTL_S: int = 600
+    ASSISTANT_GEMINI_TIMEOUT_S: int = 8
+    ASSISTANT_GROK_TIMEOUT_S: int = 10
+    ASSISTANT_DB_STATEMENT_TIMEOUT_MS: int = 3000
+    ASSISTANT_REQUEST_DEADLINE_S: int = 20
 
     @model_validator(mode="after")
     def validate_production_security(self) -> "Settings":
@@ -138,6 +163,35 @@ class Settings(BaseSettings):
             raise ValueError("REDIS_URL must be configured in production")
         if not 1 <= self.MAX_ADDRESSES_PER_USER <= 100:
             raise ValueError("MAX_ADDRESSES_PER_USER must be between 1 and 100")
+        if (
+            self.ASSISTANT_ENABLED
+            and not self.GEMINI_API_KEY
+            and not self.GROK_API_KEY
+            and not self.ASSISTANT_LITE_MODE_ENABLED
+        ):
+            raise ValueError("Assistant requires a provider key or Lite mode in production")
+        if not 0 <= self.ASSISTANT_ROLLOUT_PERCENT <= 100:
+            raise ValueError("ASSISTANT_ROLLOUT_PERCENT must be between 0 and 100")
+        if self.ASSISTANT_MAX_INPUT_CHARS < 1 or self.ASSISTANT_REQUEST_DEADLINE_S < 1:
+            raise ValueError("Assistant input and deadline limits must be positive")
+        if min(self.ASSISTANT_GUEST_PER_MIN, self.ASSISTANT_USER_PER_MIN, self.ASSISTANT_IP_PER_MIN) < 1:
+            raise ValueError("Assistant per-minute limits must be positive")
+        if (
+            min(
+                self.ASSISTANT_GUEST_AI_PER_24H,
+                self.ASSISTANT_USER_AI_PER_24H,
+                self.ASSISTANT_GEMINI_MAX_CALLS_PER_24H,
+                self.ASSISTANT_GROK_MAX_CALLS_PER_24H,
+            )
+            < 0
+        ):
+            raise ValueError("Assistant daily AI limits cannot be negative")
+        if (
+            self.ASSISTANT_GEMINI_TIMEOUT_S < 1
+            or self.ASSISTANT_GROK_TIMEOUT_S < 1
+            or self.ASSISTANT_DB_STATEMENT_TIMEOUT_MS < 100
+        ):
+            raise ValueError("Assistant timeout settings must be positive")
         if self.RATE_LIMIT_KEY_SECRET is None:
             self.RATE_LIMIT_KEY_SECRET = f"ratelimit:v1:{self.JWT_SECRET}"
         return self

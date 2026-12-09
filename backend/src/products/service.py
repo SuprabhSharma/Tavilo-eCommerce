@@ -246,13 +246,16 @@ class ProductService:
                 )
         clean_query = query.strip() if (query and query.strip()) else None
         if clean_query:
-            pattern = f"%{self._escape_like(clean_query)}%"
-            # Both fields have pg_trgm indexes; include merchant-friendly slugs
-            # without falling back to a sequential scan.
-            stmt = stmt.where(
-                Product.title.ilike(pattern, escape="!")
-                | Product.slug.ilike(pattern, escape="!")
-            )
+            tokens = [tok for tok in clean_query.split() if tok][:6]
+            for token in tokens:
+                pattern = f"%{self._escape_like(token)}%"
+                # Both fields have pg_trgm indexes; include merchant-friendly slugs
+                # and descriptions so multi-word assistant "View all" queries match.
+                stmt = stmt.where(
+                    Product.title.ilike(pattern, escape="!")
+                    | Product.slug.ilike(pattern, escape="!")
+                    | Product.description.ilike(pattern, escape="!")
+                )
         if min_price is not None:
             stmt = stmt.where(Product.price >= min_price)
         if max_price is not None:

@@ -228,13 +228,12 @@ class ProductOut(BaseModel):
         return calculate_discount_percent(self.price, self.mrp)
 
 
-class ProductPublicOut(BaseModel):
+class ProductPublicCardOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     uid: uuid.UUID
     title: str
     slug: str
-    description: str | None = None
     price: Decimal
     mrp: Decimal | None = None
     status: str
@@ -243,7 +242,6 @@ class ProductPublicOut(BaseModel):
     stock: int = Field(exclude=True)
     # Expose the vendor-set order cap so the UI can disable + at the right limit.
     max_order_qty: int | None = None
-    attributes: dict | None = None
     vendor: VendorMiniOut | None = None
     category: CategoryMiniOut | None = None
     images: list[ProductImageOut] = []
@@ -271,6 +269,11 @@ class ProductPublicOut(BaseModel):
     @property
     def discount_percent(self) -> Decimal:
         return calculate_discount_percent(self.price, self.mrp)
+
+
+class ProductPublicOut(ProductPublicCardOut):
+    description: str | None = None
+    attributes: dict | None = None
 
 
 class ProductListOut(BaseModel):

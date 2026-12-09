@@ -73,7 +73,15 @@ async def initialize_rate_limiter(client: Redis | None = None) -> None:
             await _redis.aclose()
         _redis = client
         return
-    client = Redis.from_url(Config.REDIS_URL, encoding="utf-8", decode_responses=True)
+    client = Redis.from_url(
+        Config.REDIS_URL,
+        encoding="utf-8",
+        decode_responses=True,
+        socket_connect_timeout=2.0,
+        socket_timeout=2.0,
+        retry_on_timeout=True,
+        health_check_interval=30,
+    )
     try:
         await client.ping()
     except RedisError as exc:
@@ -171,3 +179,6 @@ async def clear_login_attempts(identifier: str) -> None:
     except RedisError as exc:
         logger.error("rate_limit_unavailable scope=login reason=redis_error")
         raise RateLimitUnavailable() from exc
+def get_redis() -> Redis | None:
+    """Return the initialized Redis client for sibling limiters."""
+    return _redis
